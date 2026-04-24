@@ -1,0 +1,1098 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>交通流仿真器 - NaSch元胞自动机模型</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f5f5f5;
+            color: #333;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        /* 标题栏 */
+        .header {
+            background: linear-gradient(135deg, #4a90d9, #357abd);
+            color: white;
+            padding: 12px 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+        }
+
+        .header h1 {
+            font-size: 1.5rem;
+            font-weight: 600;
+        }
+
+        .reset-btn {
+            background-color: #e74c3c;
+            color: white;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 500;
+            transition: background-color 0.2s;
+        }
+
+        .reset-btn:hover {
+            background-color: #c0392b;
+        }
+
+        /* 控制面板 */
+        .control-panel {
+            background-color: #ffffff;
+            padding: 15px 20px;
+            border-bottom: 1px solid #e0e0e0;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 15px;
+            align-items: center;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+        }
+
+        .control-group {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .control-group label {
+            font-size: 13px;
+            font-weight: 500;
+            color: #555;
+            white-space: nowrap;
+        }
+
+        .control-group input[type="range"] {
+            width: 100px;
+            height: 6px;
+            -webkit-appearance: none;
+            background: #ddd;
+            border-radius: 3px;
+            outline: none;
+        }
+
+        .control-group input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 16px;
+            height: 16px;
+            background: #4a90d9;
+            border-radius: 50%;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+
+        .control-group input[type="range"]::-webkit-slider-thumb:hover {
+            background: #357abd;
+        }
+
+        .value-display {
+            font-size: 12px;
+            color: #666;
+            min-width: 40px;
+            font-weight: 600;
+        }
+
+        /* 车道选择 */
+        .lane-selection {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .lane-option {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            cursor: pointer;
+        }
+
+        .lane-option input[type="radio"] {
+            accent-color: #4a90d9;
+        }
+
+        .lane-option label {
+            font-size: 13px;
+            cursor: pointer;
+            color: #555;
+        }
+
+        /* 控制按钮 */
+        .control-buttons {
+            display: flex;
+            gap: 8px;
+        }
+
+        .control-btn {
+            padding: 8px 16px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 13px;
+            font-weight: 500;
+            transition: all 0.2s;
+        }
+
+        .control-btn.play {
+            background-color: #27ae60;
+            color: white;
+        }
+
+        .control-btn.play:hover {
+            background-color: #219a52;
+        }
+
+        .control-btn.pause {
+            background-color: #f39c12;
+            color: white;
+        }
+
+        .control-btn.pause:hover {
+            background-color: #d68910;
+        }
+
+        .control-btn.step {
+            background-color: #3498db;
+            color: white;
+        }
+
+        .control-btn.step:hover {
+            background-color: #2980b9;
+        }
+
+        /* 仿真速度 */
+        .speed-control {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .step-display {
+            font-size: 13px;
+            color: #666;
+            padding: 6px 12px;
+            background-color: #f0f0f0;
+            border-radius: 4px;
+            font-weight: 600;
+        }
+
+        /* 主内容区 */
+        .main-content {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        /* 道路可视化区 */
+        .road-container {
+            flex: 1;
+            background-color: #ffffff;
+            margin: 10px;
+            border-radius: 8px;
+            overflow: hidden;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+            position: relative;
+        }
+
+        .road-header {
+            background-color: #fafafa;
+            padding: 10px 15px;
+            border-bottom: 1px solid #e0e0e0;
+            font-weight: 600;
+            color: #444;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .road-viewport {
+            position: absolute;
+            top: 45px;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            overflow: auto;
+        }
+
+        .road-canvas-container {
+            position: relative;
+            min-width: 100%;
+            min-height: 100%;
+        }
+
+        /* 图表区 */
+        .charts-container {
+            display: flex;
+            gap: 10px;
+            margin: 0 10px 10px 10px;
+            height: 200px;
+        }
+
+        .chart-box {
+            flex: 1;
+            background-color: #ffffff;
+            border-radius: 8px;
+            overflow: hidden;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+            display: flex;
+            flex-direction: column;
+        }
+
+        .chart-header {
+            background-color: #fafafa;
+            padding: 8px 12px;
+            border-bottom: 1px solid #e0e0e0;
+            font-size: 13px;
+            font-weight: 600;
+            color: #444;
+        }
+
+        .chart-canvas {
+            flex: 1;
+            position: relative;
+        }
+
+        /* 统计栏 */
+        .stats-bar {
+            background-color: #ffffff;
+            padding: 12px 20px;
+            border-top: 1px solid #e0e0e0;
+            display: flex;
+            justify-content: space-around;
+            box-shadow: 0 -1px 3px rgba(0,0,0,0.05);
+        }
+
+        .stat-item {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .stat-label {
+            font-size: 12px;
+            color: #888;
+            margin-bottom: 4px;
+        }
+
+        .stat-value {
+            font-size: 18px;
+            font-weight: 600;
+            color: #4a90d9;
+        }
+
+        /* 滚动跟随控制 */
+        .scroll-control {
+            position: absolute;
+            top: 10px;
+            right: 15px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            z-index: 10;
+        }
+
+        .scroll-control label {
+            font-size: 12px;
+            color: #666;
+            cursor: pointer;
+        }
+
+        .scroll-control input[type="checkbox"] {
+            accent-color: #4a90d9;
+        }
+    </style>
+</head>
+<body>
+    <!-- 标题栏 -->
+    <header class="header">
+        <h1>交通流仿真器 - NaSch元胞自动机模型</h1>
+        <button class="reset-btn" id="resetBtn">重置</button>
+    </header>
+
+    <!-- 控制面板 -->
+    <div class="control-panel">
+        <!-- 参数滑块 -->
+        <div class="control-group">
+            <label>车辆密度:</label>
+            <input type="range" id="density" min="0.01" max="0.95" step="0.01" value="0.3">
+            <span class="value-display" id="densityValue">0.30</span>
+        </div>
+
+        <div class="control-group">
+            <label>最大速度:</label>
+            <input type="range" id="maxSpeed" min="1" max="10" step="1" value="5">
+            <span class="value-display" id="maxSpeedValue">5</span>
+        </div>
+
+        <div class="control-group">
+            <label>随机慢化概率:</label>
+            <input type="range" id="slowProb" min="0" max="0.5" step="0.01" value="0.1">
+            <span class="value-display" id="slowProbValue">0.10</span>
+        </div>
+
+        <div class="control-group">
+            <label>道路长度:</label>
+            <input type="range" id="roadLength" min="50" max="500" step="10" value="200">
+            <span class="value-display" id="roadLengthValue">200</span>
+        </div>
+
+        <!-- 车道选择 -->
+        <div class="lane-selection">
+            <label>车道数:</label>
+            <div class="lane-option">
+                <input type="radio" id="lane1" name="lanes" value="1" checked>
+                <label for="lane1">1</label>
+            </div>
+            <div class="lane-option">
+                <input type="radio" id="lane2" name="lanes" value="2">
+                <label for="lane2">2</label>
+            </div>
+            <div class="lane-option">
+                <input type="radio" id="lane3" name="lanes" value="3">
+                <label for="lane3">3</label>
+            </div>
+        </div>
+
+        <!-- 控制按钮 -->
+        <div class="control-buttons">
+            <button class="control-btn play" id="playPauseBtn">播放</button>
+            <button class="control-btn step" id="stepBtn">单步执行</button>
+        </div>
+
+        <!-- 仿真速度 -->
+        <div class="speed-control">
+            <label>仿真速度:</label>
+            <input type="range" id="speed" min="1" max="60" step="1" value="30">
+            <span class="value-display" id="speedValue">30</span>
+            <span class="step-display">时间步: <span id="stepCount">0</span></span>
+        </div>
+    </div>
+
+    <!-- 主内容区 -->
+    <div class="main-content">
+        <!-- 道路可视化区 -->
+        <div class="road-container">
+            <div class="road-header">
+                <span>道路可视化</span>
+                <div class="scroll-control">
+                    <input type="checkbox" id="scrollFollow" checked>
+                    <label for="scrollFollow">滚动跟随</label>
+                </div>
+            </div>
+            <div class="road-viewport" id="roadViewport">
+                <div class="road-canvas-container" id="roadCanvasContainer">
+                    <canvas id="roadCanvas"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <!-- 图表区 -->
+        <div class="charts-container">
+            <div class="chart-box">
+                <div class="chart-header">时空图</div>
+                <div class="chart-canvas">
+                    <canvas id="spaceTimeCanvas"></canvas>
+                </div>
+            </div>
+            <div class="chart-box">
+                <div class="chart-header">流量-密度图</div>
+                <div class="chart-canvas">
+                    <canvas id="flowDensityCanvas"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 统计栏 -->
+    <div class="stats-bar">
+        <div class="stat-item">
+            <span class="stat-label">车辆密度</span>
+            <span class="stat-value" id="statDensity">0.00</span>
+        </div>
+        <div class="stat-item">
+            <span class="stat-label">平均速度</span>
+            <span class="stat-value" id="statAvgSpeed">0.00</span>
+        </div>
+        <div class="stat-item">
+            <span class="stat-label">平均流量</span>
+            <span class="stat-value" id="statFlow">0.00</span>
+        </div>
+        <div class="stat-item">
+            <span class="stat-label">拥堵比例</span>
+            <span class="stat-value" id="statCongestion">0.00%</span>
+        </div>
+    </div>
+
+    <script>
+        // NaSch元胞自动机模型实现
+        class TrafficSimulation {
+            constructor(laneCount = 1, roadLength = 200) {
+                this.laneCount = laneCount;
+                this.roadLength = roadLength;
+                this.maxSpeed = 5;
+                this.slowProb = 0.1;
+                this.density = 0.3;
+                
+                this.roads = []; // 每个车道的车辆数组
+                this.stepCount = 0;
+                
+                // 数据记录
+                this.spaceTimeData = []; // 时空图数据
+                this.flowDensityData = []; // 流量-密度数据
+                
+                this.init();
+            }
+            
+            init() {
+                this.roads = [];
+                for (let lane = 0; lane < this.laneCount; lane++) {
+                    const road = new Array(this.roadLength).fill(-1); // -1 表示空，>=0 表示速度
+                    this.roads.push(road);
+                }
+                
+                // 按密度随机放置车辆
+                for (let lane = 0; lane < this.laneCount; lane++) {
+                    for (let i = 0; i < this.roadLength; i++) {
+                        if (Math.random() < this.density) {
+                            this.roads[lane][i] = Math.floor(Math.random() * (this.maxSpeed + 1));
+                        }
+                    }
+                }
+                
+                this.stepCount = 0;
+                this.spaceTimeData = [];
+                this.flowDensityData = [];
+                this.recordSpaceTime();
+            }
+            
+            // NaSch规则
+            step() {
+                for (let lane = 0; lane < this.laneCount; lane++) {
+                    const road = this.roads[lane];
+                    const newRoad = new Array(this.roadLength).fill(-1);
+                    
+                    // 步骤1: 加速
+                    for (let i = 0; i < this.roadLength; i++) {
+                        if (road[i] >= 0) {
+                            road[i] = Math.min(road[i] + 1, this.maxSpeed);
+                        }
+                    }
+                    
+                    // 步骤2: 减速（安全距离）
+                    for (let i = 0; i < this.roadLength; i++) {
+                        if (road[i] >= 0) {
+                            let distance = 1;
+                            // 计算与前方车辆的距离（周期性边界）
+                            while (distance <= this.maxSpeed && 
+                                   road[(i + distance) % this.roadLength] < 0) {
+                                distance++;
+                            }
+                            road[i] = Math.min(road[i], distance - 1);
+                        }
+                    }
+                    
+                    // 步骤3: 随机慢化
+                    for (let i = 0; i < this.roadLength; i++) {
+                        if (road[i] >= 0 && road[i] > 0) {
+                            if (Math.random() < this.slowProb) {
+                                road[i]--;
+                            }
+                        }
+                    }
+                    
+                    // 步骤4: 位置更新
+                    for (let i = 0; i < this.roadLength; i++) {
+                        if (road[i] >= 0) {
+                            const nextPos = (i + road[i]) % this.roadLength;
+                            newRoad[nextPos] = road[i];
+                        }
+                    }
+                    
+                    this.roads[lane] = newRoad;
+                }
+                
+                this.stepCount++;
+                this.recordSpaceTime();
+                
+                // 每10步记录一次流量-密度数据
+                if (this.stepCount % 10 === 0) {
+                    this.recordFlowDensity();
+                }
+            }
+            
+            // 记录时空图数据
+            recordSpaceTime() {
+                const snapshot = [];
+                for (let lane = 0; lane < this.laneCount; lane++) {
+                    const laneSnapshot = [];
+                    for (let i = 0; i < this.roadLength; i++) {
+                        laneSnapshot.push(this.roads[lane][i]);
+                    }
+                    snapshot.push(laneSnapshot);
+                }
+                this.spaceTimeData.push(snapshot);
+                
+                // 保留最近的200个时间步
+                if (this.spaceTimeData.length > 200) {
+                    this.spaceTimeData.shift();
+                }
+            }
+            
+            // 记录流量-密度数据
+            recordFlowDensity() {
+                const stats = this.getStats();
+                this.flowDensityData.push({
+                    density: stats.density,
+                    flow: stats.flow
+                });
+                
+                // 保留最近的100个数据点
+                if (this.flowDensityData.length > 100) {
+                    this.flowDensityData.shift();
+                }
+            }
+            
+            // 获取统计数据
+            getStats() {
+                let totalVehicles = 0;
+                let totalSpeed = 0;
+                let congestedVehicles = 0;
+                
+                for (let lane = 0; lane < this.laneCount; lane++) {
+                    for (let i = 0; i < this.roadLength; i++) {
+                        const speed = this.roads[lane][i];
+                        if (speed >= 0) {
+                            totalVehicles++;
+                            totalSpeed += speed;
+                            if (speed <= 1) {
+                                congestedVehicles++;
+                            }
+                        }
+                    }
+                }
+                
+                const totalCells = this.laneCount * this.roadLength;
+                const density = totalVehicles / totalCells;
+                const avgSpeed = totalVehicles > 0 ? totalSpeed / totalVehicles : 0;
+                const flow = density * avgSpeed; // 基本图：流量=密度×速度
+                const congestionRatio = totalVehicles > 0 ? congestedVehicles / totalVehicles : 0;
+                
+                return {
+                    density,
+                    avgSpeed,
+                    flow,
+                    congestionRatio,
+                    totalVehicles
+                };
+            }
+        }
+        
+        // 渲染器
+        class Renderer {
+            constructor(simulation) {
+                this.sim = simulation;
+                this.roadCanvas = document.getElementById('roadCanvas');
+                this.roadCtx = this.roadCanvas.getContext('2d');
+                this.spaceTimeCanvas = document.getElementById('spaceTimeCanvas');
+                this.spaceTimeCtx = this.spaceTimeCanvas.getContext('2d');
+                this.flowDensityCanvas = document.getElementById('flowDensityCanvas');
+                this.flowDensityCtx = this.flowDensityCanvas.getContext('2d');
+                this.viewport = document.getElementById('roadViewport');
+                this.container = document.getElementById('roadCanvasContainer');
+                
+                this.cellSize = 15; // 每个元胞的大小
+                this.laneHeight = 30; // 车道高度
+                this.padding = 40; // 车道号显示区域
+                
+                this.resize();
+                window.addEventListener('resize', () => this.resize());
+            }
+            
+            resize() {
+                // 调整道路画布
+                const viewportRect = this.viewport.getBoundingClientRect();
+                const canvasWidth = Math.max(viewportRect.width - this.padding, 
+                    this.sim.roadLength * this.cellSize);
+                const canvasHeight = this.sim.laneCount * this.laneHeight + 20;
+                
+                this.roadCanvas.width = canvasWidth;
+                this.roadCanvas.height = canvasHeight;
+                this.container.style.width = canvasWidth + this.padding + 'px';
+                this.container.style.height = canvasHeight + 'px';
+                
+                // 调整图表画布
+                const spaceTimeRect = this.spaceTimeCanvas.parentElement.getBoundingClientRect();
+                this.spaceTimeCanvas.width = spaceTimeRect.width;
+                this.spaceTimeCanvas.height = spaceTimeRect.height;
+                
+                const flowDensityRect = this.flowDensityCanvas.parentElement.getBoundingClientRect();
+                this.flowDensityCanvas.width = flowDensityRect.width;
+                this.flowDensityCanvas.height = flowDensityRect.height;
+            }
+            
+            // 根据速度获取颜色
+            getSpeedColor(speed, maxSpeed) {
+                if (speed < 0) return '#444'; // 空格点深灰色
+                
+                // 从红色(慢)到绿色(快)的渐变
+                const ratio = speed / maxSpeed;
+                const r = Math.floor(255 * (1 - ratio));
+                const g = Math.floor(255 * ratio);
+                const b = 50;
+                
+                return `rgb(${r}, ${g}, ${b})`;
+            }
+            
+            // 渲染道路
+            renderRoad() {
+                const ctx = this.roadCtx;
+                const width = this.roadCanvas.width;
+                const height = this.roadCanvas.height;
+                
+                ctx.clearRect(0, 0, width, height);
+                
+                // 绘制背景
+                ctx.fillStyle = '#f0f0f0';
+                ctx.fillRect(this.padding, 0, width - this.padding, height);
+                
+                // 绘制每个车道
+                for (let lane = 0; lane < this.sim.laneCount; lane++) {
+                    const road = this.sim.roads[lane];
+                    const y = lane * this.laneHeight + 10;
+                    
+                    // 车道号
+                    ctx.fillStyle = '#666';
+                    ctx.font = '12px Arial';
+                    ctx.textAlign = 'center';
+                    ctx.fillText(`车道${lane + 1}`, this.padding / 2, y + this.laneHeight / 2 + 4);
+                    
+                    // 车道分隔线
+                    if (lane > 0) {
+                        ctx.strokeStyle = '#999';
+                        ctx.lineWidth = 2;
+                        ctx.setLineDash([5, 5]);
+                        ctx.beginPath();
+                        ctx.moveTo(this.padding, y - 5);
+                        ctx.lineTo(width, y - 5);
+                        ctx.stroke();
+                        ctx.setLineDash([]);
+                    }
+                    
+                    // 绘制元胞
+                    for (let i = 0; i < this.sim.roadLength; i++) {
+                        const speed = road[i];
+                        const x = this.padding + i * this.cellSize;
+                        
+                        // 元胞背景
+                        ctx.fillStyle = speed < 0 ? '#555' : this.getSpeedColor(speed, this.sim.maxSpeed);
+                        ctx.fillRect(x + 1, y + 1, this.cellSize - 2, this.laneHeight - 2);
+                        
+                        // 行车方向箭头（向右）
+                        if (speed >= 0) {
+                            ctx.fillStyle = '#fff';
+                            ctx.beginPath();
+                            const centerX = x + this.cellSize / 2;
+                            const centerY = y + this.laneHeight / 2;
+                            // 箭头
+                            ctx.moveTo(centerX + 3, centerY);
+                            ctx.lineTo(centerX - 2, centerY - 3);
+                            ctx.lineTo(centerX - 2, centerY + 3);
+                            ctx.closePath();
+                            ctx.fill();
+                        }
+                    }
+                }
+            }
+            
+            // 渲染时空图
+            renderSpaceTime() {
+                const ctx = this.spaceTimeCtx;
+                const width = this.spaceTimeCanvas.width;
+                const height = this.spaceTimeCanvas.height;
+                
+                ctx.clearRect(0, 0, width, height);
+                
+                if (this.sim.spaceTimeData.length === 0) return;
+                
+                const data = this.sim.spaceTimeData;
+                const timeSteps = data.length;
+                const roadLength = this.sim.roadLength;
+                
+                // 只显示部分数据，避免太密集
+                const displaySteps = Math.min(timeSteps, 100);
+                const displayLength = Math.min(roadLength, 200);
+                
+                const cellWidth = width / displayLength;
+                const cellHeight = height / displaySteps;
+                
+                const startStep = Math.max(0, timeSteps - displaySteps);
+                const startPos = 0;
+                
+                for (let t = 0; t < displaySteps; t++) {
+                    const stepIndex = startStep + t;
+                    if (stepIndex >= data.length) break;
+                    
+                    const snapshot = data[stepIndex];
+                    
+                    for (let i = 0; i < displayLength; i++) {
+                        const posIndex = startPos + i;
+                        if (posIndex >= roadLength) break;
+                        
+                        // 多车道平均显示
+                        let avgSpeed = 0;
+                        let hasCar = false;
+                        
+                        for (let lane = 0; lane < this.sim.laneCount; lane++) {
+                            const speed = snapshot[lane][posIndex];
+                            if (speed >= 0) {
+                                avgSpeed += speed;
+                                hasCar = true;
+                            }
+                        }
+                        
+                        if (hasCar) {
+                            avgSpeed /= this.sim.laneCount;
+                            ctx.fillStyle = this.getSpeedColor(avgSpeed, this.sim.maxSpeed);
+                        } else {
+                            ctx.fillStyle = '#ddd';
+                        }
+                        
+                        ctx.fillRect(
+                            i * cellWidth,
+                            t * cellHeight,
+                            cellWidth,
+                            cellHeight
+                        );
+                    }
+                }
+                
+                // 坐标轴
+                ctx.strokeStyle = '#999';
+                ctx.lineWidth = 1;
+                ctx.beginPath();
+                ctx.moveTo(0, 0);
+                ctx.lineTo(0, height);
+                ctx.lineTo(width, height);
+                ctx.stroke();
+                
+                // 标签
+                ctx.fillStyle = '#666';
+                ctx.font = '10px Arial';
+                ctx.textAlign = 'left';
+                ctx.fillText('时间', 5, 15);
+                ctx.textAlign = 'right';
+                ctx.fillText('位置', width - 5, height - 5);
+            }
+            
+            // 渲染流量-密度图
+            renderFlowDensity() {
+                const ctx = this.flowDensityCtx;
+                const width = this.flowDensityCanvas.width;
+                const height = this.flowDensityCanvas.height;
+                
+                ctx.clearRect(0, 0, width, height);
+                
+                const padding = 30;
+                const chartWidth = width - padding * 2;
+                const chartHeight = height - padding * 2;
+                
+                // 绘制坐标轴
+                ctx.strokeStyle = '#999';
+                ctx.lineWidth = 1;
+                ctx.beginPath();
+                ctx.moveTo(padding, padding);
+                ctx.lineTo(padding, height - padding);
+                ctx.lineTo(width - padding, height - padding);
+                ctx.stroke();
+                
+                // 轴标签
+                ctx.fillStyle = '#666';
+                ctx.font = '11px Arial';
+                ctx.textAlign = 'center';
+                ctx.fillText('密度 ρ', width / 2, height - 5);
+                ctx.save();
+                ctx.translate(15, height / 2);
+                ctx.rotate(-Math.PI / 2);
+                ctx.fillText('流量 Q', 0, 0);
+                ctx.restore();
+                
+                // 刻度标签
+                ctx.textAlign = 'center';
+                for (let i = 0; i <= 4; i++) {
+                    const x = padding + (chartWidth / 4) * i;
+                    ctx.fillText((i * 0.25).toFixed(2), x, height - padding + 15);
+                    
+                    const y = height - padding - (chartHeight / 4) * i;
+                    ctx.textAlign = 'right';
+                    ctx.fillText((i * 0.25).toFixed(2), padding - 5, y + 3);
+                    ctx.textAlign = 'center';
+                }
+                
+                if (this.sim.flowDensityData.length === 0) return;
+                
+                // 绘制数据点
+                const data = this.sim.flowDensityData;
+                const maxDensity = 1.0;
+                const maxFlow = 0.5; // 理论最大流量约为0.25-0.3
+                
+                ctx.fillStyle = '#4a90d9';
+                for (let i = 0; i < data.length; i++) {
+                    const x = padding + (data[i].density / maxDensity) * chartWidth;
+                    const y = height - padding - (data[i].flow / maxFlow) * chartHeight;
+                    
+                    ctx.beginPath();
+                    ctx.arc(x, y, 3, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+                
+                // 绘制理论基本图（NaSch模型的理论曲线）
+                ctx.strokeStyle = 'rgba(231, 76, 60, 0.5)';
+                ctx.lineWidth = 2;
+                ctx.setLineDash([5, 5]);
+                ctx.beginPath();
+                
+                for (let rho = 0; rho <= 1; rho += 0.01) {
+                    // 简化的理论曲线：三角形基本图
+                    const criticalDensity = 1 / (this.sim.maxSpeed + 1);
+                    let flow;
+                    
+                    if (rho <= criticalDensity) {
+                        flow = rho * this.sim.maxSpeed;
+                    } else {
+                        flow = (1 - rho);
+                    }
+                    
+                    const x = padding + (rho / maxDensity) * chartWidth;
+                    const y = height - padding - (flow / maxFlow) * chartHeight;
+                    
+                    if (rho === 0) {
+                        ctx.moveTo(x, y);
+                    } else {
+                        ctx.lineTo(x, y);
+                    }
+                }
+                ctx.stroke();
+                ctx.setLineDash([]);
+            }
+            
+            // 滚动跟随
+            scrollFollow() {
+                const scrollFollow = document.getElementById('scrollFollow').checked;
+                if (scrollFollow) {
+                    // 滚动到最右边
+                    this.viewport.scrollLeft = this.viewport.scrollWidth;
+                }
+            }
+            
+            render() {
+                this.renderRoad();
+                this.renderSpaceTime();
+                this.renderFlowDensity();
+                this.scrollFollow();
+            }
+        }
+        
+        // 应用控制器
+        class App {
+            constructor() {
+                this.sim = null;
+                this.renderer = null;
+                this.isRunning = false;
+                this.animationId = null;
+                this.lastStepTime = 0;
+                
+                this.init();
+            }
+            
+            init() {
+                // 获取初始参数
+                const laneCount = parseInt(document.querySelector('input[name="lanes"]:checked').value);
+                const roadLength = parseInt(document.getElementById('roadLength').value);
+                
+                this.sim = new TrafficSimulation(laneCount, roadLength);
+                this.renderer = new Renderer(this.sim);
+                
+                this.setupEventListeners();
+                this.updateUI();
+                this.renderer.render();
+            }
+            
+            setupEventListeners() {
+                // 重置按钮
+                document.getElementById('resetBtn').addEventListener('click', () => {
+                    this.reset();
+                });
+                
+                // 播放/暂停按钮
+                document.getElementById('playPauseBtn').addEventListener('click', () => {
+                    this.togglePlayPause();
+                });
+                
+                // 单步执行按钮
+                document.getElementById('stepBtn').addEventListener('click', () => {
+                    this.step();
+                });
+                
+                // 参数滑块
+                const controls = ['density', 'maxSpeed', 'slowProb', 'roadLength', 'speed'];
+                controls.forEach(id => {
+                    const element = document.getElementById(id);
+                    element.addEventListener('input', (e) => {
+                        this.updateParam(id, parseFloat(e.target.value));
+                    });
+                    
+                    element.addEventListener('change', (e) => {
+                        this.onParamChange(id, parseFloat(e.target.value));
+                    });
+                });
+                
+                // 车道选择
+                document.querySelectorAll('input[name="lanes"]').forEach(radio => {
+                    radio.addEventListener('change', (e) => {
+                        this.sim.laneCount = parseInt(e.target.value);
+                        this.reset();
+                    });
+                });
+            }
+            
+            updateParam(id, value) {
+                // 实时更新显示值
+                const valueElement = document.getElementById(id + 'Value');
+                if (valueElement) {
+                    if (id === 'density' || id === 'slowProb') {
+                        valueElement.textContent = value.toFixed(2);
+                    } else {
+                        valueElement.textContent = value;
+                    }
+                }
+            }
+            
+            onParamChange(id, value) {
+                // 参数改变后需要重置仿真
+                let needsReset = false;
+                
+                switch (id) {
+                    case 'density':
+                        this.sim.density = value;
+                        needsReset = true;
+                        break;
+                    case 'maxSpeed':
+                        this.sim.maxSpeed = value;
+                        needsReset = true;
+                        break;
+                    case 'slowProb':
+                        this.sim.slowProb = value;
+                        // 不需要重置，下一次迭代生效
+                        break;
+                    case 'roadLength':
+                        this.sim.roadLength = value;
+                        needsReset = true;
+                        break;
+                    case 'speed':
+                        // 仿真速度，不需要重置
+                        break;
+                }
+                
+                if (needsReset) {
+                    this.reset();
+                }
+            }
+            
+            reset() {
+                this.stop();
+                this.sim.init();
+                this.renderer.resize();
+                this.updateUI();
+                this.renderer.render();
+            }
+            
+            togglePlayPause() {
+                if (this.isRunning) {
+                    this.stop();
+                } else {
+                    this.play();
+                }
+            }
+            
+            play() {
+                this.isRunning = true;
+                document.getElementById('playPauseBtn').textContent = '暂停';
+                document.getElementById('playPauseBtn').classList.remove('play');
+                document.getElementById('playPauseBtn').classList.add('pause');
+                
+                this.lastStepTime = performance.now();
+                this.animate();
+            }
+            
+            stop() {
+                this.isRunning = false;
+                document.getElementById('playPauseBtn').textContent = '播放';
+                document.getElementById('playPauseBtn').classList.remove('pause');
+                document.getElementById('playPauseBtn').classList.add('play');
+                
+                if (this.animationId) {
+                    cancelAnimationFrame(this.animationId);
+                    this.animationId = null;
+                }
+            }
+            
+            step() {
+                this.sim.step();
+                this.updateUI();
+                this.renderer.render();
+            }
+            
+            animate() {
+                if (!this.isRunning) return;
+                
+                const now = performance.now();
+                const speed = parseInt(document.getElementById('speed').value);
+                const interval = 1000 / speed;
+                
+                if (now - this.lastStepTime >= interval) {
+                    this.sim.step();
+                    this.updateUI();
+                    this.renderer.render();
+                    this.lastStepTime = now;
+                }
+                
+                this.animationId = requestAnimationFrame(() => this.animate());
+            }
+            
+            updateUI() {
+                // 更新时间步
+                document.getElementById('stepCount').textContent = this.sim.stepCount;
+                
+                // 更新统计数据
+                const stats = this.sim.getStats();
+                document.getElementById('statDensity').textContent = stats.density.toFixed(3);
+                document.getElementById('statAvgSpeed').textContent = stats.avgSpeed.toFixed(2);
+                document.getElementById('statFlow').textContent = stats.flow.toFixed(3);
+                document.getElementById('statCongestion').textContent = 
+                    (stats.congestionRatio * 100).toFixed(1) + '%';
+            }
+        }
+        
+        // 启动应用
+        document.addEventListener('DOMContentLoaded', () => {
+            new App();
+        });
+    </script>
+</body>
+</html>
